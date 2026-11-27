@@ -39,6 +39,8 @@ export type VoiceSettings = {
   model: string
   voices: VoiceChoice[]
   note: string
+  /** How code blocks are read: skip, short or all */
+  code: string
 }
 
 export type VoiceAccount = {

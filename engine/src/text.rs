@@ -11,7 +11,7 @@ macro_rules! re {
     };
 }
 
-re!(CODE_BLOCK, r"(?s)```.*?(```|$)");
+re!(CODE_BLOCK, r"(?s)```[^\n]*\n?(.*?)(```|$)");
 re!(TAG, r"<[^>\n]+>");
 re!(LINK, r"!?\[([^\]]+)\]\([^)]+\)");
 re!(URL, r"https?://\S+");
@@ -23,6 +23,8 @@ re!(HEADING, r"(?m)^[ \t]{0,3}#{1,6}[ \t]*");
 re!(LIST_MARK, r"(?m)^[ \t]*(?:[-*+•]|\d+[.)])[ \t]+");
 re!(EMPHASIS, r"(\*\*|__|~~|`)");
 re!(LONE_MARK, r"(?<!\w)[*_](?=\S)|(?<=\S)[*_](?!\w)");
+// a slash command like /reload-plugins, but not a path (/usr/bin, ~/x, a/b, ./file.txt)
+re!(SLASH_COMMAND, r"(?<![\w/.~:-])/([A-Za-z][\w-]*)(?![\w/]|\.\w)");
 re!(ISO_DATE, r"\b(\d{4})-(\d{2})-(\d{2})\b");
 re!(RANGE, r"(?<=\d)\s*[-–]\s*(?=\d)");
 re!(SPACED_DASH, r"\s+[-–—]+\s+");
@@ -57,6 +59,54 @@ const MONTHS: [&str; 12] = [
     "December",
 ];
 
+/// How code blocks are read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CodeMode {
+    /// Every code block is replaced by "Code block skipped."
+    Skip,
+    /// Short blocks (commands: up to 3 lines, 200 characters) are read, longer ones skipped.
+    Short,
+    /// Every code block is read, line by line.
+    All,
+}
+
+impl CodeMode {
+    pub const NAMES: [&'static str; 3] = ["skip", "short", "all"];
+
+    pub fn parse(name: &str) -> Option<CodeMode> {
+        match name {
+            "skip" => Some(CodeMode::Skip),
+            "short" => Some(CodeMode::Short),
+            "all" => Some(CodeMode::All),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            CodeMode::Skip => "skip",
+            CodeMode::Short => "short",
+            CodeMode::All => "all",
+        }
+    }
+}
+
+/// A code block as it is spoken: its lines (without a shell prompt), or the skip notice.
+fn code_block(c: &Captures<'_, str>, mode: CodeMode) -> String {
+    let body = c.get(1).map_or("", |m| m.as_str());
+    let lines: Vec<&str> = body
+        .lines()
+        .map(|l| l.trim().trim_start_matches("$ ").trim_start_matches("> ").trim())
+        .filter(|l| !l.is_empty())
+        .collect();
+    let read = match mode {
+        CodeMode::Skip => false,
+        CodeMode::Short => lines.len() <= 3 && body.chars().count() <= 200,
+        CodeMode::All => true,
+    };
+    if read && !lines.is_empty() { format!("\n{}\n", lines.join("\n")) } else { format!("\n{}\n", t("code")) }
+}
+
 fn sub(re: &Regex, text: &str, with: &str) -> String {
     re.replace_all(text, |_: &Captures<'_, str>| with.to_string()).into_owned()
 }
@@ -79,11 +129,11 @@ fn iso_date(c: &Captures<'_, str>) -> String {
 }
 
 /// Markdown and symbols to sentences; long text is cut at a sentence end before `max_chars`.
-pub fn speakable(text: &str, max_chars: usize) -> String {
+pub fn speakable(text: &str, max_chars: usize, code: CodeMode) -> String {
     // the rules are made for answers, not megabytes: cut very long input first
     let text: String = text.chars().take(max_chars.saturating_mul(4) + 2000).collect();
     let text = text.replace("\r\n", "\n").replace('\r', "\n").replace('\u{feff}', "");
-    let mut s = sub(&CODE_BLOCK, &text, &format!("\n{}\n", t("code")));
+    let mut s = CODE_BLOCK.replace_all(&text, |c: &Captures<'_, str>| code_block(c, code)).into_owned();
     s = sub(&TAG, &s, " ");
     s = keep_group(&LINK, &s);
     s = sub(&URL, &s, t("link"));
@@ -95,6 +145,9 @@ pub fn speakable(text: &str, max_chars: usize) -> String {
     s = sub(&LIST_MARK, &s, "");
     s = sub(&EMPHASIS, &s, "");
     s = sub(&LONE_MARK, &s, "");
+    s = SLASH_COMMAND
+        .replace_all(&s, |c: &Captures<'_, str>| format!(" {} {} ", t("slash"), c.get(1).map_or("", |m| m.as_str())))
+        .into_owned();
     s = s.replace('→', &format!(" {} ", t("to"))).replace('←', " ").replace(['·', '•'], ", ");
     s = ISO_DATE.replace_all(&s, iso_date).into_owned();
     s = sub(&RANGE, &s, &format!(" {} ", t("until")));
@@ -259,7 +312,27 @@ mod tests {
 
     fn speak_en(text: &str) -> String {
         crate::i18n::set_language("en");
-        speakable(text, 3000)
+        speakable(text, 3000, CodeMode::Skip)
+    }
+
+    #[test]
+    fn slash_commands_are_spoken_but_paths_are_not() {
+        assert_eq!(speak_en("Run `/reload-plugins` now."), "Run slash reload plugins now.");
+        assert_eq!(speak_en("Type /speak settings, then /stop."), "Type slash speak settings, then slash stop.");
+        assert_eq!(speak_en("It is in /usr/local/bin and a/b."), "It is in bin and a b.");
+    }
+
+    #[test]
+    fn code_blocks_follow_the_setting() {
+        crate::i18n::set_language("en");
+        let short = "Install it:\n```bash\n$ npm install\n```\nDone.";
+        let long = "Code:\n```rust\nfn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\n```\nDone.";
+        assert_eq!(speakable(short, 3000, CodeMode::Skip), "Install it: Code block skipped. Done.");
+        assert_eq!(speakable(short, 3000, CodeMode::Short), "Install it: npm install. Done.");
+        assert_eq!(speakable(long, 3000, CodeMode::Short), "Code: Code block skipped. Done.");
+        assert_eq!(speakable(long, 3000, CodeMode::All), "Code: fn a(). fn b(). fn c(). fn d(). Done.");
+        assert_eq!(CodeMode::parse("all"), Some(CodeMode::All));
+        assert_eq!(CodeMode::parse("loud"), None);
     }
 
     #[test]
@@ -286,14 +359,14 @@ mod tests {
     fn huge_input_does_not_break_the_rules() {
         crate::i18n::set_language("en");
         let text = "word ".repeat(40_000);
-        assert!(speakable(&text, 3000).ends_with("rest shortened."));
+        assert!(speakable(&text, 3000, CodeMode::Skip).ends_with("rest shortened."));
     }
 
     #[test]
     fn long_text_is_cut_at_a_sentence() {
         crate::i18n::set_language("en");
         let text = "One sentence here. ".repeat(50);
-        let out = speakable(&text, 100);
+        let out = speakable(&text, 100, CodeMode::Skip);
         assert!(out.chars().count() <= 100, "{out}");
         assert!(out.ends_with("rest shortened."));
         assert!(out.contains("here. "));

@@ -222,7 +222,7 @@ fn read_aloud(args: &Args, raw: &str) -> Result<(), Stop> {
     // very long input (a huge selection) is cut early: the text rules are not meant for megabytes
     let limit = config::max_chars(&cfg);
     let raw: String = raw.chars().take(limit * 4 + 2000).collect();
-    let text = text::speakable(&raw, limit);
+    let text = text::speakable(&raw, limit, config::code_mode(&cfg));
     let token = args.value("run").unwrap_or_default();
     cache::log(&format!(
         "read origin={} provider={} selection={} chars={}",
@@ -327,6 +327,7 @@ fn settings_json(cfg: &Value) -> Value {
     json!({
         "language": i18n::language(), "provider": prof.provider, "platform": paths::PLATFORM, "providers": list,
         "speed": config::speed(cfg), "speeds": config::SPEEDS, "voice": prof.voice, "model": prof.model,
+        "code": config::code_mode(cfg).name(), "codes": text::CodeMode::NAMES,
         "voices": voices, "note": note,
     })
 }

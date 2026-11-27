@@ -14,7 +14,7 @@ const IDLE: VoiceRun = {
 }
 const NO_SETTINGS: VoiceSettings = {
   loaded: false, failed: false, language: 'en', provider: '', providers: [], speed: 1, speeds: [], voice: '',
-  model: '', voices: [], note: '',
+  model: '', voices: [], note: '', code: 'short',
 }
 const NO_ACCOUNT: VoiceAccount = {
   provider: '', name: '', unit: '', today: 0, left: -1, minutes: -1, free: false, missing: '',
@@ -67,6 +67,8 @@ const EN = {
   voice: 'Voice',
   noVoices: 'No voices found.',
   playSample: '▶ Play sample',
+  code: 'Code blocks',
+  codeModes: { skip: 'skip', short: 'short ones (commands)', all: 'read all' } as Record<string, string>,
   model: 'Model',
   escCloses: 'Esc closes',
   commandHelp: 'Voice Mod: read aloud (pause, resume, stop, auto, select, settings)',
@@ -117,6 +119,8 @@ const DE: typeof EN = {
   voice: 'Stimme',
   noVoices: 'Keine Stimmen gefunden.',
   playSample: '▶ Hörprobe',
+  code: 'Codeblöcke',
+  codeModes: { skip: 'überspringen', short: 'nur kurze (Befehle)', all: 'alle vorlesen' },
   model: 'Modell',
   escCloses: 'Esc schließt',
   commandHelp: 'Voice Mod: vorlesen (pause, resume, stop, auto, select, settings)',
@@ -259,7 +263,7 @@ async function stepSpeed($: EngineInterface, direction: number) {
 
 async function openSettings($: EngineInterface) {
   const tx = await texts($)
-  await $.ui.open({ id: SETTINGS_PANE, title: tx.paneTitle, focus: true, closeOnEscape: true, rows: 16 })
+  await $.ui.open({ id: SETTINGS_PANE, title: tx.paneTitle, focus: true, closeOnEscape: true, rows: 18 })
   await loadSettings($)
 }
 
@@ -668,6 +672,18 @@ export const register: Register = on => {
           <Button key="slower" label={tx.slower} hotkey="l" plain onPress={() => stepSpeed($, -1)} />
           <Text>{speedLabel(s.speed, s.language === 'de' ? ',' : '.')}</Text>
           <Button key="faster" label={tx.faster} hotkey="f" plain onPress={() => stepSpeed($, 1)} />
+        </Box>
+        <Box flexWrap="wrap" columnGap={2}>
+          <Text bold>{tx.code}</Text>
+          {['skip', 'short', 'all'].map(mode => (
+            <Button
+              key={`code-${mode}`}
+              label={`${s.code === mode ? '● ' : '○ '}${tx.codeModes[mode] ?? mode}`}
+              plain
+              dimColor={s.code !== mode}
+              onPress={() => setOption($, `code=${mode}`)}
+            />
+          ))}
         </Box>
         <Box flexDirection="column">
           <Text bold>{`${tx.voice}${chosen ? `: ${chosen.name}${chosen.info ? ` – ${chosen.info}` : ''}` : ''}`}</Text>

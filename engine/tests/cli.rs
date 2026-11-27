@@ -115,6 +115,10 @@ fn settings_are_saved_and_checked() {
     assert_eq!(s["provider"], "openai");
     assert_eq!(s["speed"], 1.25);
     assert_eq!(s["voices"][0]["id"], "alloy");
+    assert_eq!(s["code"], "short");
+    assert_eq!(home.lines(&["--machine", "--set", "code=all"], ""), ["SAVED"]);
+    assert_eq!(home.json(&["--settings"])["code"], "all");
+    assert!(home.lines(&["--machine", "--set", "code=loud"], "")[0].starts_with("ERROR"));
     let out = home.run(&["--machine", "--set", "colour=blue"], "");
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stdout).starts_with("ERROR Unknown setting"));

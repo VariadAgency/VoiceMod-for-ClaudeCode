@@ -158,7 +158,7 @@ test('the settings window lists providers, voices and the key hint, in German', 
     calls.push([...e.argv])
     const settings = {
       language: 'de', provider: 'openai', speed: 1.25, speeds: [1, 1.25, 1.5], voice: 'coral', model: 'gpt-4o-mini-tts',
-      note: '',
+      note: '', code: 'short',
       providers: [
         { id: 'elevenlabs', name: 'ElevenLabs', needs_key: true, has_key: true, key_command: '' },
         { id: 'openai', name: 'OpenAI', needs_key: true, has_key: false, key_command: '! voice-mod --store-key openai' },
@@ -179,6 +179,10 @@ test('the settings window lists providers, voices and the key hint, in German', 
 
   await pane.press({ key: 'voice-1' })
   expect(calls.some(c => c.includes('--set') && c.includes('voice=nova'))).toBe(true)
+
+  expect((await pane.find({ type: 'Button', key: 'code-short' }))?.props.label).toBe('● nur kurze (Befehle)')
+  await pane.press({ key: 'code-all' })
+  expect(calls.some(c => c.includes('--set') && c.includes('code=all'))).toBe(true)
   await pane.unmount()
   await bar.unmount()
 })

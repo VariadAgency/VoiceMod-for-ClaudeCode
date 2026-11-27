@@ -21,7 +21,7 @@ While it works, the bar shows what is going on:
 - **Usage at a glance.** Credits used today and, for ElevenLabs, the remaining balance in credits and minutes.
 - **24-hour cache.** Replaying an answer is free, even one you cancelled. A double press never generates twice.
 - **Speed control.** 0.75× to 2× without changing the pitch, at no extra cost.
-- **Made for speech.** Code blocks are skipped; Markdown, tables, lists, file paths, dates and symbols are turned into natural sentences.
+- **Made for speech.** Markdown, tables, lists, file paths, dates and symbols are turned into natural sentences. Slash commands are spoken ("run /reload-plugins" becomes "run slash reload plugins"), and code blocks are read or skipped as you like: short commands only (default), all, or none.
 - **macOS and Windows.** One small native program per system. Nothing else to install: no Python, no ffmpeg.
 - **English and German** interface, picked from your system language.
 
@@ -96,7 +96,7 @@ Several Claude Code windows share one speaker: starting playback in one stops th
 
 ## Settings
 
-The settings window covers provider, voice, speed and a voice sample. Everything is stored in a small JSON file you can also edit by hand: `~/.config/voice-mod/config.json` on macOS, `%APPDATA%\voice-mod\config.json` on Windows.
+The settings window covers provider, voice, speed, code blocks and a voice sample. Everything is stored in a small JSON file you can also edit by hand: `~/.config/voice-mod/config.json` on macOS, `%APPDATA%\voice-mod\config.json` on Windows.
 
 ```json
 {
@@ -104,6 +104,7 @@ The settings window covers provider, voice, speed and a voice sample. Everything
   "language": "en",
   "speed": 1.25,
   "max_chars": 3000,
+  "code": "short",
   "elevenlabs": { "voice_id": "JBFqnCBsd6RMkjVDRZzb", "model_id": "eleven_v4_turbo", "language_code": "en" },
   "openai": { "model": "gpt-4o-mini-tts", "voice": "coral", "instructions": "Speak naturally and clearly." },
   "local": { "base_url": "http://localhost:8880/v1", "model": "kokoro", "voice": "af_heart" },
@@ -111,7 +112,7 @@ The settings window covers provider, voice, speed and a voice sample. Everything
 }
 ```
 
-`language` sets the interface and how symbols are spoken (`en` or `de`; empty follows the system). `max_chars` caps very long answers (up to 12,000 characters).
+`language` sets the interface and how symbols are spoken (`en` or `de`; empty follows the system). `max_chars` caps very long answers (up to 12,000 characters). `code` decides what happens to code blocks: `short` reads blocks of up to three lines, such as a command to run, and skips longer ones; `all` reads every block line by line; `skip` reads none.
 
 More system voices: on macOS under System Settings → Accessibility → Spoken Content → System Voice → Manage Voices. On Windows, Voice Mod uses the desktop voices (such as David, Zira or Hedda); voices added under Settings → Time & language → Speech are not offered to desktop programs and don't show up.
 

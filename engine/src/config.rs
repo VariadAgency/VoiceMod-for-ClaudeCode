@@ -73,6 +73,7 @@ pub fn defaults() -> Value {
         "speed": 1.0,
         "max_chars": 3000,
         "language": "",
+        "code": "short",
         "elevenlabs": {"voice_id": "JBFqnCBsd6RMkjVDRZzb", "model_id": "eleven_v4_turbo", "language_code": ""},
         "openai": {"base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini-tts", "voice": "coral",
                    "instructions": "Speak naturally, relaxed and clearly."},
@@ -129,6 +130,10 @@ pub fn speed(cfg: &Value) -> f64 {
     cfg.get("speed").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.5, 2.5)
 }
 
+pub fn code_mode(cfg: &Value) -> crate::text::CodeMode {
+    crate::text::CodeMode::parse(str_of(cfg, "/code")).unwrap_or(crate::text::CodeMode::Short)
+}
+
 pub fn max_chars(cfg: &Value) -> usize {
     let own = cfg.get("max_chars").and_then(Value::as_u64).unwrap_or(3000).clamp(100, 12_000) as usize;
     own.min(active(cfg).limit)
@@ -183,6 +188,12 @@ pub fn set(pair: &str) -> Result<(), String> {
         "max_chars" => {
             let v: u64 = value.parse().map_err(|_| unknown())?;
             raw.insert("max_chars".into(), json!(v.clamp(100, 12_000)));
+        }
+        "code" => {
+            if crate::text::CodeMode::parse(value).is_none() {
+                return Err(unknown());
+            }
+            raw.insert("code".into(), json!(value));
         }
         "language" => {
             if !matches!(value, "" | "de" | "en") {
