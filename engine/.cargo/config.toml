@@ -1,0 +1,3 @@
+# Building the Windows engine on a Mac or Linux machine needs MinGW (brew install mingw-w64).
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc"

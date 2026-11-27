@@ -1,0 +1,11 @@
+{
+  "name": "voice-mod",
+  "owner": { "name": "VariadAgency" },
+  "plugins": [
+    {
+      "name": "voice-mod",
+      "source": "./plugin",
+      "description": "Reads Claude Code answers or selected text aloud with ElevenLabs, OpenAI, a local model or the built-in Mac voices"
+    }
+  ]
+}

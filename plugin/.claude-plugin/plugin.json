@@ -1,0 +1,11 @@
+{
+  "name": "voice-mod",
+  "version": "1.0.0",
+  "description": "Reads Claude Code answers or selected text aloud with ElevenLabs, OpenAI, a local model or the built-in Mac voices",
+  "author": { "name": "VariadAgency" },
+  "homepage": "https://github.com/VariadAgency/VoiceMod-for-ClaudeCode",
+  "repository": "https://github.com/VariadAgency/VoiceMod-for-ClaudeCode",
+  "license": "Apache-2.0",
+  "keywords": ["voice", "tts", "text-to-speech", "read-aloud", "elevenlabs", "openai", "kokoro", "accessibility"],
+  "types": "./types/index.d.ts"
+}

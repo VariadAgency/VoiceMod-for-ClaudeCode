@@ -1,0 +1,4 @@
+.DS_Store
+engine/target/
+# written by Claude Code when it loads the plugin from this folder
+plugin/.claude-plugin/types/

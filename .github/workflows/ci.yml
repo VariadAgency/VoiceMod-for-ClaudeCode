@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  engine:
+    name: Engine on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - name: Password store round trip
+        if: runner.os == 'Windows'
+        run: cargo test --locked -- --ignored
+
+  shipped:
+    name: Shipped binary on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bin: plugin/bin/voice-mod
+          - os: windows-latest
+            bin: plugin/bin/voice-mod.exe
+    runs-on: ${{ matrix.os }}
+    env:
+      VOICE_MOD_SILENT: "1"
+      LANG: en_US.UTF-8
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: Starts and answers
+        run: |
+          "${{ matrix.bin }}" --version
+          "${{ matrix.bin }}" --settings | grep '"provider":"system"'
+      - name: Reads with the system voice, pauses and stops
+        run: |
+          out=$(echo "Shipped binary check." | "${{ matrix.bin }}" --machine)
+          echo "$out"
+          pid=$(echo "$out" | awk '/^PLAYING/ {print $6}')
+          test -n "$pid"
+          "${{ matrix.bin }}" --machine --pause --pid="$pid" | grep -x PAUSED
+          "${{ matrix.bin }}" --machine --resume --pid="$pid" | grep -x RESUMED
+          "${{ matrix.bin }}" --machine --stop --pid="$pid" | grep -x STOPPED
+          echo "Shipped binary check." | "${{ matrix.bin }}" --machine | grep '^PLAYING .* cache '
+          "${{ matrix.bin }}" --machine --stop
